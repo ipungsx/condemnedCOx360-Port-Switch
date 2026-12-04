@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "cco_achievements.h"
 #include "cco_menu.h"
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
@@ -107,6 +108,11 @@ class CcoApp : public rex::ReXApp {
       RexSwitchApmAplicar();
     }
 #endif
+  }
+
+  void OnPostLaunchModule(rex::system::XThread* thread) override {
+    (void)thread;
+    cco::achievements::WriteNames();
   }
 
   // No achievement toast: on the Switch it moves presentation to the UI thread (ds2-nx, ds3-nx).

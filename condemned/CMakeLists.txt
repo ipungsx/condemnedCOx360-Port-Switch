@@ -19,6 +19,7 @@ include(cmake/cco_switch.cmake)
 
 set(CCO_SOURCES
     src/main.cpp
+    src/cco_achievements.cpp
     src/cco_cpu.cpp
     src/cco_shader_dump.cpp
     src/cco_shaders.cpp
@@ -42,7 +43,7 @@ endif()
 target_include_directories(condemned PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../shaders
                            ${REXSDK_DIR}/thirdparty/xxHash)
 
-set(CCO_VERSION "0.2.0")
+set(CCO_VERSION "0.2.1")
 execute_process(COMMAND git rev-parse --short=10 HEAD WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
                 OUTPUT_VARIABLE CCO_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 if(NOT CCO_COMMIT)
