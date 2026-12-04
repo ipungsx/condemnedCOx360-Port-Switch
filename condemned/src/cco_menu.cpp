@@ -40,6 +40,7 @@ REXCVAR_DECLARE(int32_t, nfsmw_nativo_anisotropico);   // sdk/src/x360/deko/text
 REXCVAR_DECLARE(double, input_vibracion_fuerza);        // sdk/src/input/switch/switch_input_driver.cpp
 REXCVAR_DECLARE(bool, switch_contador_fps);              // sdk/src/input/switch/switch_input_driver.cpp
 REXCVAR_DECLARE(int32_t, switch_fsr1);                   // sdk/src/ui/deko3d/presentador.cpp
+REXCVAR_DECLARE(int32_t, switch_escala_resolucion);      // sdk/src/x360/deko/destinos.cpp
 
 namespace cco::menu {
 namespace {
@@ -88,6 +89,12 @@ std::vector<Fila>& Filas() {
                  [](size_t i) {
                    static constexpr int32_t kMhz[] = {0, 384, 460};
                    REXCVAR_SET(cco_gpu_portatil_mhz, kMhz[i]);
+                 }, true});
+    f.push_back({"RESOLUTION", "switch_escala_resolucion", {"540P", "600P", "720P"}, {"75", "83", "100"},
+                 [] { return Cercano({75, 83, 100}, REXCVAR_GET(switch_escala_resolucion)); },
+                 [](size_t i) {
+                   static constexpr int32_t kRes[] = {75, 83, 100};
+                   REXCVAR_SET(switch_escala_resolucion, kRes[i]);
                  }, true});
     f.push_back({"TEXTURE FILTERING", "nfsmw_nativo_anisotropico", {"TRILINEAR", "2x", "4x", "8x", "16x"},
                  {"0", "2", "4", "8", "16"},
@@ -262,11 +269,12 @@ void CargarOpciones() {
   std::error_code ec;
   if (!std::filesystem::exists(Fichero(), ec)) return;
   rex::cvar::LoadConfig(Fichero());
-  REXLOG_INFO("cco: opciones de {} (GPU portatil {} MHz, anisotropico {}, FXAA {}, FSR1 {}, grano {}, "
+  REXLOG_INFO("cco: opciones de {} (GPU portatil {} MHz, resolucion {}%, anisotropico {}, FXAA {}, FSR1 {}, grano {}, "
               "luz volumetrica {}, brillo {}, gamma {})",
-              Fichero().string(), REXCVAR_GET(cco_gpu_portatil_mhz), REXCVAR_GET(nfsmw_nativo_anisotropico),
-              REXCVAR_GET(cco_fxaa), REXCVAR_GET(switch_fsr1), REXCVAR_GET(cco_grano_pelicula),
-              REXCVAR_GET(cco_luz_volumetrica), REXCVAR_GET(cco_brillo), REXCVAR_GET(cco_gamma));
+              Fichero().string(), REXCVAR_GET(cco_gpu_portatil_mhz), REXCVAR_GET(switch_escala_resolucion),
+              REXCVAR_GET(nfsmw_nativo_anisotropico), REXCVAR_GET(cco_fxaa), REXCVAR_GET(switch_fsr1),
+              REXCVAR_GET(cco_grano_pelicula), REXCVAR_GET(cco_luz_volumetrica), REXCVAR_GET(cco_brillo),
+              REXCVAR_GET(cco_gamma));
 }
 
 void Instalar() {

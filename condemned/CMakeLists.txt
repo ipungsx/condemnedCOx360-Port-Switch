@@ -66,7 +66,7 @@ if(REXGLUE_PLATFORM_SWITCH)
     message(STATUS "condemned: icon ${CCO_ICON}")
     rexglue_switch_add_nro(condemned
         NAME "Condemned: Criminal Origins"
-        AUTHOR "condemned-nx"
+        AUTHOR "Ipungsx"
         VERSION "${CCO_VERSION}"
         ICON "${CCO_ICON}")
 endif()
