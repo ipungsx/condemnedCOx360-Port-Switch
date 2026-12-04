@@ -39,6 +39,7 @@ REXCVAR_DECLARE(int32_t, cco_gpu_portatil_mhz);        // cco_app.h
 REXCVAR_DECLARE(int32_t, nfsmw_nativo_anisotropico);   // sdk/src/x360/deko/texturas.cpp
 REXCVAR_DECLARE(double, input_vibracion_fuerza);        // sdk/src/input/switch/switch_input_driver.cpp
 REXCVAR_DECLARE(bool, switch_contador_fps);              // sdk/src/input/switch/switch_input_driver.cpp
+REXCVAR_DECLARE(int32_t, switch_fsr1);                   // sdk/src/ui/deko3d/presentador.cpp
 
 namespace cco::menu {
 namespace {
@@ -95,6 +96,9 @@ std::vector<Fila>& Filas() {
                  true});
     f.push_back({"ANTI-ALIASING", "cco_fxaa", {"OFF", "FXAA"}, {"false", "true"},
                  [] { return size_t(REXCVAR_GET(cco_fxaa)); }, [](size_t i) { REXCVAR_SET(cco_fxaa, i == 1); }, false});
+    f.push_back({"FSR 1", "switch_fsr1", {"OFF", "SOFT", "MEDIUM", "SHARP"}, {"0", "1", "2", "3"},
+                 [] { return Cercano({0, 1, 2, 3}, REXCVAR_GET(switch_fsr1)); },
+                 [](size_t i) { REXCVAR_SET(switch_fsr1, int32_t(i)); }, false});
     f.push_back({"FILM GRAIN", "cco_grano_pelicula", {"OFF", "ON"}, {"false", "true"},
                  [] { return size_t(REXCVAR_GET(cco_grano_pelicula)); },
                  [](size_t i) { REXCVAR_SET(cco_grano_pelicula, i == 1); }, false});
@@ -258,11 +262,11 @@ void CargarOpciones() {
   std::error_code ec;
   if (!std::filesystem::exists(Fichero(), ec)) return;
   rex::cvar::LoadConfig(Fichero());
-  REXLOG_INFO("cco: opciones de {} (GPU portatil {} MHz, anisotropico {}, FXAA {}, grano {}, luz volumetrica {}, "
-              "brillo {}, gamma {})",
+  REXLOG_INFO("cco: opciones de {} (GPU portatil {} MHz, anisotropico {}, FXAA {}, FSR1 {}, grano {}, "
+              "luz volumetrica {}, brillo {}, gamma {})",
               Fichero().string(), REXCVAR_GET(cco_gpu_portatil_mhz), REXCVAR_GET(nfsmw_nativo_anisotropico),
-              REXCVAR_GET(cco_fxaa), REXCVAR_GET(cco_grano_pelicula), REXCVAR_GET(cco_luz_volumetrica),
-              REXCVAR_GET(cco_brillo), REXCVAR_GET(cco_gamma));
+              REXCVAR_GET(cco_fxaa), REXCVAR_GET(switch_fsr1), REXCVAR_GET(cco_grano_pelicula),
+              REXCVAR_GET(cco_luz_volumetrica), REXCVAR_GET(cco_brillo), REXCVAR_GET(cco_gamma));
 }
 
 void Instalar() {
