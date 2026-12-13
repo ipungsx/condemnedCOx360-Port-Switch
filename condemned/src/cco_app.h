@@ -36,9 +36,9 @@
 #endif
 
 // Handheld GPU clock through Horizon's own performance profiles (not an overclock), as ds2-nx and ds3-nx do.
-REXCVAR_DEFINE_INT32(cco_gpu_portatil_mhz, 460, "CCO",
-                     "GPU in handheld mode through Horizon's performance profiles: 460 or 384 MHz; 0 = leave it "
-                     "(307.2 MHz stock)")
+REXCVAR_DEFINE_INT32(cco_gpu_portatil_mhz, 0, "CCO",
+                     "GPU in handheld mode through Horizon's performance profiles: 460 or 384 MHz; 0 = stock "
+                     "(307.2 MHz)")
     .range(0, 460);
 
 REXCVAR_DEFINE_STRING(cco_game_dir, "", "CCO", "Extracted disc folder. Empty: game/ next to the executable.");
@@ -82,7 +82,15 @@ class CcoApp : public rex::ReXApp {
     cco::menu::CargarOpciones();  // the options menu's saved choices, over cco.toml (before the cvars are final)
     DefaultFlag("input_vibracion", "true");
     DefaultFlag("input_vibracion_fuerza", "0.5");
-#if !CCO_DEKO3D
+#if CCO_DEKO3D
+    // Stock-clock defaults: 307 MHz handheld, 540p, FSR 1 Soft, Shadow Quality Medium, 96 MB geometry cache,
+    // and no unused GPU-to-CPU resolved texture readbacks.
+    DefaultFlag("switch_escala_resolucion", "75");
+    DefaultFlag("switch_fsr1", "1");
+    DefaultFlag("switch_calidad_sombras", "75");
+    DefaultFlag("nfsmw_dk_geometria_mb", "96");
+    DefaultFlag("nfsmw_nativo_leer_resueltas_texels", "0");
+#else
     DefaultFlag("gpu_plugin", "xenos");
 #endif
   }
@@ -113,6 +121,7 @@ class CcoApp : public rex::ReXApp {
   void OnPostLaunchModule(rex::system::XThread* thread) override {
     (void)thread;
     cco::achievements::WriteNames();
+    cco::menu::AplicarOpcionesJuego(runtime());
   }
 
   // No achievement toast: on the Switch it moves presentation to the UI thread (ds2-nx, ds3-nx).

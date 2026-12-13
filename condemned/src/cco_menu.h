@@ -17,6 +17,9 @@ void CargarOpciones();
 // Puts the menu on the controller (the game sees the controller idle while it is open).
 void Instalar();
 
+// Applies single-tile 1x rendering mode and live LithTech engine CVARs (FPS limit, view distance, model LOD).
+void AplicarOpcionesJuego(rex::Runtime* runtime);
+
 // The renderer's image settings from the menu: FXAA, brightness and gamma in the output pass.
 rex::x360::RenderHooks& Hooks();
 

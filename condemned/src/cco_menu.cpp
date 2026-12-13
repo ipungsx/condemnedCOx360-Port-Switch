@@ -21,12 +21,24 @@
 #include <rex/filesystem.h>
 #include <rex/input/filtro_mando.h>
 #include <rex/logging.h>
+#include <rex/memory/utils.h>
+#include <rex/runtime.h>
+#include <rex/system/xmemory.h>
 #include <rex/ui/superposicion.h>
 
 #if defined(__SWITCH__)
 #include <switch.h>
 #endif
 
+REXCVAR_DEFINE_BOOL(cco_single_tile, true, "CCO",
+                    "Single-tile 1x rendering (sets AntiAliasFSOverSample=0 before device creation, eliminating "
+                    "2xMSAA 2-tile split; applies at start)");
+REXCVAR_DEFINE_INT32(cco_fps_max, 0, "CCO", "Frame rate cap (MaxFPS): 0 = unlocked, 30 or 60 (options menu)")
+    .range(0, 120);
+REXCVAR_DEFINE_INT32(cco_distancia_vista, 10000, "CCO", "View distance FarZ: 2500..10000 (options menu)")
+    .range(1500, 10000);
+REXCVAR_DEFINE_INT32(cco_modelo_lod, 100, "CCO", "Model LOD distance scale in percent: 45..100 (options menu)")
+    .range(25, 100);
 REXCVAR_DEFINE_BOOL(cco_fxaa, false, "CCO", "FXAA in the output pass (options menu)");
 REXCVAR_DEFINE_BOOL(cco_grano_pelicula, true, "CCO", "The film grain of the composite pass (options menu)");
 REXCVAR_DEFINE_BOOL(cco_luz_volumetrica, true, "CCO",
@@ -41,6 +53,7 @@ REXCVAR_DECLARE(double, input_vibracion_fuerza);        // sdk/src/input/switch/
 REXCVAR_DECLARE(bool, switch_contador_fps);              // sdk/src/input/switch/switch_input_driver.cpp
 REXCVAR_DECLARE(int32_t, switch_fsr1);                   // sdk/src/ui/deko3d/presentador.cpp
 REXCVAR_DECLARE(int32_t, switch_escala_resolucion);      // sdk/src/x360/deko/destinos.cpp
+REXCVAR_DECLARE(int32_t, switch_calidad_sombras);        // sdk/src/x360/deko/destinos.cpp
 
 namespace cco::menu {
 namespace {
@@ -80,6 +93,25 @@ size_t Cercano(const std::vector<double>& opciones, double v) {
   return mejor;
 }
 
+// Retail default.xex (534507D2 v0.0.0.2) live LithTech engine ConVar value addresses:
+constexpr uint32_t kAddrAntiAliasFSOverSample = 0x83124FE8;  // uint32_t: 2 = 2xMSAA (2 tiles), 0 = 1x (1 tile)
+constexpr uint32_t kAddrFarZ = 0x83124FD0;                   // float: view distance FarZ (default 10000.0)
+constexpr uint32_t kAddrModelLODDistanceScale = 0x83125060;  // float: model LOD scale (default 1.0)
+constexpr uint32_t kAddrMaxFPS = 0x831A3A0C;                 // float: frame cap (0.0 = unlocked)
+
+rex::Runtime* g_runtime = nullptr;
+
+void AplicarEnVivo() {
+  if (!g_runtime || !g_runtime->memory()) return;
+  auto* mem = g_runtime->memory();
+  const float max_fps = float(REXCVAR_GET(cco_fps_max));
+  const float far_z = float(REXCVAR_GET(cco_distancia_vista));
+  const float lod_scale = float(REXCVAR_GET(cco_modelo_lod)) / 100.0f;
+  rex::memory::store_and_swap<float>(mem->TranslateVirtual(kAddrMaxFPS), max_fps);
+  rex::memory::store_and_swap<float>(mem->TranslateVirtual(kAddrFarZ), far_z);
+  rex::memory::store_and_swap<float>(mem->TranslateVirtual(kAddrModelLODDistanceScale), lod_scale);
+}
+
 std::vector<Fila>& Filas() {
   static std::vector<Fila> filas = [] {
     std::vector<Fila> f;
@@ -90,12 +122,49 @@ std::vector<Fila>& Filas() {
                    static constexpr int32_t kMhz[] = {0, 384, 460};
                    REXCVAR_SET(cco_gpu_portatil_mhz, kMhz[i]);
                  }, true});
-    f.push_back({"RESOLUTION", "switch_escala_resolucion", {"540P", "600P", "720P"}, {"75", "83", "100"},
-                 [] { return Cercano({75, 83, 100}, REXCVAR_GET(switch_escala_resolucion)); },
+    f.push_back({"RESOLUTION", "switch_escala_resolucion", {"504P", "540P", "600P", "720P"}, {"70", "75", "83", "100"},
+                 [] { return Cercano({70, 75, 83, 100}, REXCVAR_GET(switch_escala_resolucion)); },
                  [](size_t i) {
-                   static constexpr int32_t kRes[] = {75, 83, 100};
+                   static constexpr int32_t kRes[] = {70, 75, 83, 100};
                    REXCVAR_SET(switch_escala_resolucion, kRes[i]);
                  }, true});
+    f.push_back({"FSR 1", "switch_fsr1", {"OFF", "SOFT", "MEDIUM", "SHARP"}, {"0", "1", "2", "3"},
+                 [] { return Cercano({0, 1, 2, 3}, REXCVAR_GET(switch_fsr1)); },
+                 [](size_t i) { REXCVAR_SET(switch_fsr1, int32_t(i)); }, false});
+    f.push_back({"FPS LIMIT", "cco_fps_max", {"30 FPS", "60 FPS", "UNLOCKED"}, {"30", "60", "0"},
+                 [] {
+                   const int32_t v = REXCVAR_GET(cco_fps_max);
+                   return v == 0 ? size_t(2) : (v <= 45 ? size_t(0) : size_t(1));
+                 },
+                 [](size_t i) {
+                   static constexpr int32_t kFps[] = {30, 60, 0};
+                   REXCVAR_SET(cco_fps_max, kFps[i]);
+                   AplicarEnVivo();
+                 }, false});
+    f.push_back({"SINGLE-TILE 1X", "cco_single_tile", {"OFF", "ON"}, {"false", "true"},
+                 [] { return size_t(REXCVAR_GET(cco_single_tile)); },
+                 [](size_t i) { REXCVAR_SET(cco_single_tile, i == 1); }, true});
+    f.push_back({"SHADOW QUALITY", "switch_calidad_sombras", {"LOW", "MEDIUM", "HIGH"}, {"50", "75", "100"},
+                 [] { return Cercano({50, 75, 100}, REXCVAR_GET(switch_calidad_sombras)); },
+                 [](size_t i) {
+                   static constexpr int32_t kSom[] = {50, 75, 100};
+                   REXCVAR_SET(switch_calidad_sombras, kSom[i]);
+                 }, true});
+    f.push_back({"VIEW DISTANCE", "cco_distancia_vista", {"LOW", "MEDIUM", "HIGH", "MAX"},
+                 {"2500", "4500", "7000", "10000"},
+                 [] { return Cercano({2500, 4500, 7000, 10000}, REXCVAR_GET(cco_distancia_vista)); },
+                 [](size_t i) {
+                   static constexpr int32_t kDist[] = {2500, 4500, 7000, 10000};
+                   REXCVAR_SET(cco_distancia_vista, kDist[i]);
+                   AplicarEnVivo();
+                 }, false});
+    f.push_back({"MODEL LOD", "cco_modelo_lod", {"LOW", "MEDIUM", "HIGH"}, {"45", "70", "100"},
+                 [] { return Cercano({45, 70, 100}, REXCVAR_GET(cco_modelo_lod)); },
+                 [](size_t i) {
+                   static constexpr int32_t kLod[] = {45, 70, 100};
+                   REXCVAR_SET(cco_modelo_lod, kLod[i]);
+                   AplicarEnVivo();
+                 }, false});
     f.push_back({"TEXTURE FILTERING", "nfsmw_nativo_anisotropico", {"TRILINEAR", "2x", "4x", "8x", "16x"},
                  {"0", "2", "4", "8", "16"},
                  [] { return Cercano({0, 2, 4, 8, 16}, REXCVAR_GET(nfsmw_nativo_anisotropico)); },
@@ -103,9 +172,6 @@ std::vector<Fila>& Filas() {
                  true});
     f.push_back({"ANTI-ALIASING", "cco_fxaa", {"OFF", "FXAA"}, {"false", "true"},
                  [] { return size_t(REXCVAR_GET(cco_fxaa)); }, [](size_t i) { REXCVAR_SET(cco_fxaa, i == 1); }, false});
-    f.push_back({"FSR 1", "switch_fsr1", {"OFF", "SOFT", "MEDIUM", "SHARP"}, {"0", "1", "2", "3"},
-                 [] { return Cercano({0, 1, 2, 3}, REXCVAR_GET(switch_fsr1)); },
-                 [](size_t i) { REXCVAR_SET(switch_fsr1, int32_t(i)); }, false});
     f.push_back({"FILM GRAIN", "cco_grano_pelicula", {"OFF", "ON"}, {"false", "true"},
                  [] { return size_t(REXCVAR_GET(cco_grano_pelicula)); },
                  [](size_t i) { REXCVAR_SET(cco_grano_pelicula, i == 1); }, false});
@@ -280,6 +346,20 @@ void CargarOpciones() {
 void Instalar() {
   rex::input::FijarFiltroMando(&Filtro);
   REXLOG_INFO("cco: menu de opciones con ZL + ZR + Menos");
+}
+
+void AplicarOpcionesJuego(rex::Runtime* runtime) {
+  g_runtime = runtime;
+  if (!runtime || !runtime->memory()) return;
+  auto* mem = runtime->memory();
+  if (REXCVAR_GET(cco_single_tile)) {
+    const uint32_t antes = rex::memory::load_and_swap<uint32_t>(mem->TranslateVirtual(kAddrAntiAliasFSOverSample));
+    rex::memory::store_and_swap<uint32_t>(mem->TranslateVirtual(kAddrAntiAliasFSOverSample), 0u);
+    REXLOG_INFO("cco: single-tile 1x enabled (AntiAliasFSOverSample {} -> 0)", antes);
+  }
+  AplicarEnVivo();
+  REXLOG_INFO("cco: engine cvars applied (MaxFPS {}, FarZ {}, ModelLOD {}%)", REXCVAR_GET(cco_fps_max),
+              REXCVAR_GET(cco_distancia_vista), REXCVAR_GET(cco_modelo_lod));
 }
 
 rex::x360::RenderHooks& Hooks() {
