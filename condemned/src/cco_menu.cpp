@@ -30,10 +30,14 @@
 #include <switch.h>
 #endif
 
+REXCVAR_DEFINE_INT32(cco_idioma, 0, "CCO",
+                     "Game language: 0 = Switch system, 1 = English, 3 = German, 4 = French, 5 = Spanish, 6 = Italian "
+                     "(options menu)")
+    .range(0, 6);
 REXCVAR_DEFINE_BOOL(cco_single_tile, true, "CCO",
                     "Single-tile 1x rendering (sets AntiAliasFSOverSample=0 before device creation, eliminating "
                     "2xMSAA 2-tile split; applies at start)");
-REXCVAR_DEFINE_INT32(cco_fps_max, 0, "CCO", "Frame rate cap (MaxFPS): 0 = unlocked, 30 or 60 (options menu)")
+REXCVAR_DEFINE_INT32(cco_fps_max, 60, "CCO", "Frame rate cap (MaxFPS): 0 = unlocked, 30 or 60 (options menu)")
     .range(0, 120);
 REXCVAR_DEFINE_INT32(cco_distancia_vista, 10000, "CCO", "View distance FarZ: 2500..10000 (options menu)")
     .range(1500, 10000);
@@ -48,6 +52,7 @@ REXCVAR_DEFINE_INT32(cco_gamma, 100, "CCO", "Gamma in the output pass in hundred
     .range(80, 120);
 
 REXCVAR_DECLARE(int32_t, cco_gpu_portatil_mhz);        // cco_app.h
+REXCVAR_DECLARE(uint32_t, user_language);              // sdk/src/kernel/xam/xam_user.cpp
 REXCVAR_DECLARE(int32_t, nfsmw_nativo_anisotropico);   // sdk/src/x360/deko/texturas.cpp
 REXCVAR_DECLARE(double, input_vibracion_fuerza);        // sdk/src/input/switch/switch_input_driver.cpp
 REXCVAR_DECLARE(bool, switch_contador_fps);              // sdk/src/input/switch/switch_input_driver.cpp
@@ -209,6 +214,13 @@ std::vector<Fila>& Filas() {
     f.push_back({"FPS COUNTER", "switch_contador_fps", {"OFF", "ON"}, {"false", "true"},
                  [] { return size_t(REXCVAR_GET(switch_contador_fps)); },
                  [](size_t i) { REXCVAR_SET(switch_contador_fps, i == 1); }, false});
+    f.push_back({"LANGUAGE", "cco_idioma", {"AUTO", "ENGLISH", "DEUTSCH", "FRANCAIS", "ESPANOL", "ITALIANO"},
+                 {"0", "1", "3", "4", "5", "6"},
+                 [] { return Cercano({0, 1, 3, 4, 5, 6}, REXCVAR_GET(cco_idioma)); },
+                 [](size_t i) {
+                   static constexpr int32_t kLang[] = {0, 1, 3, 4, 5, 6};
+                   REXCVAR_SET(cco_idioma, kLang[i]);
+                 }, true});
     return f;
   }();
   return filas;
@@ -336,11 +348,50 @@ void CargarOpciones() {
   if (!std::filesystem::exists(Fichero(), ec)) return;
   rex::cvar::LoadConfig(Fichero());
   REXLOG_INFO("cco: opciones de {} (GPU portatil {} MHz, resolucion {}%, anisotropico {}, FXAA {}, FSR1 {}, grano {}, "
-              "luz volumetrica {}, brillo {}, gamma {})",
+              "luz volumetrica {}, brillo {}, gamma {}, idioma {})",
               Fichero().string(), REXCVAR_GET(cco_gpu_portatil_mhz), REXCVAR_GET(switch_escala_resolucion),
               REXCVAR_GET(nfsmw_nativo_anisotropico), REXCVAR_GET(cco_fxaa), REXCVAR_GET(switch_fsr1),
               REXCVAR_GET(cco_grano_pelicula), REXCVAR_GET(cco_luz_volumetrica), REXCVAR_GET(cco_brillo),
-              REXCVAR_GET(cco_gamma));
+              REXCVAR_GET(cco_gamma), REXCVAR_GET(cco_idioma));
+}
+
+void AplicarIdioma() {
+  uint32_t lang = 1;  // XLanguage::kEnglish
+  const int32_t cfg = REXCVAR_GET(cco_idioma);
+  if (cfg == 1 || cfg == 3 || cfg == 4 || cfg == 5 || cfg == 6) {
+    lang = uint32_t(cfg);
+  } else {
+#if defined(__SWITCH__)
+    if (R_SUCCEEDED(setInitialize())) {
+      u64 code = 0;
+      SetLanguage sys_lang = SetLanguage_ENUS;
+      if (R_SUCCEEDED(setGetSystemLanguage(&code)) && R_SUCCEEDED(setMakeLanguage(code, &sys_lang))) {
+        switch (sys_lang) {
+          case SetLanguage_DE:
+            lang = 3;  // German
+            break;
+          case SetLanguage_FR:
+          case SetLanguage_FRCA:
+            lang = 4;  // French
+            break;
+          case SetLanguage_ES:
+          case SetLanguage_ES419:
+            lang = 5;  // Spanish
+            break;
+          case SetLanguage_IT:
+            lang = 6;  // Italian
+            break;
+          default:
+            lang = 1;  // English
+            break;
+        }
+      }
+      setExit();
+    }
+#endif
+  }
+  REXCVAR_SET(user_language, lang);
+  REXLOG_INFO("cco: language set to {} (cco_idioma={})", lang, cfg);
 }
 
 void Instalar() {

@@ -80,13 +80,14 @@ class CcoApp : public rex::ReXApp {
   void OnPostInitLogging() override {
     cco::cpu::InformarSistema();
     cco::menu::CargarOpciones();  // the options menu's saved choices, over cco.toml (before the cvars are final)
+    cco::menu::AplicarIdioma();   // resolve game language (Switch system or menu choice) into user_language
     DefaultFlag("input_vibracion", "true");
     DefaultFlag("input_vibracion_fuerza", "0.5");
 #if CCO_DEKO3D
-    // Stock-clock defaults: 307 MHz handheld, 540p, FSR 1 Soft, Shadow Quality Medium, 96 MB geometry cache,
+    // Stock-clock defaults: 307 MHz handheld, 720p, FSR 1 Off, 60 FPS cap, Shadow Quality Medium, 96 MB geometry cache,
     // and no unused GPU-to-CPU resolved texture readbacks.
-    DefaultFlag("switch_escala_resolucion", "75");
-    DefaultFlag("switch_fsr1", "1");
+    DefaultFlag("switch_escala_resolucion", "100");
+    DefaultFlag("switch_fsr1", "0");
     DefaultFlag("switch_calidad_sombras", "75");
     DefaultFlag("nfsmw_dk_geometria_mb", "96");
     DefaultFlag("nfsmw_nativo_leer_resueltas_texels", "0");

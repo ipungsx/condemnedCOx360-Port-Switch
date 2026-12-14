@@ -14,6 +14,9 @@ namespace cco::menu {
 // the GPU clock and the texture filtering only take effect at start.
 void CargarOpciones();
 
+// Resolves cco_idioma (0 = Switch system language, or explicit Multi-5 ID) and sets user_language.
+void AplicarIdioma();
+
 // Puts the menu on the controller (the game sees the controller idle while it is open).
 void Instalar();
 

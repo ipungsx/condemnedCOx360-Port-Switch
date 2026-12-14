@@ -39,7 +39,7 @@ index a381c97..aa281a2 100644
  
  constexpr uint32_t kMenuColumnas = 54;  // condemned-nx sdk-patches/0024: room for a graphics options menu
 -constexpr uint32_t kMenuFilas = 16;
-+constexpr uint32_t kMenuFilas = 22;
++constexpr uint32_t kMenuFilas = 24;
  constexpr uint32_t kMenuAncho = (kMenuColumnas + 2) * 6;  // a character of margin each side
  constexpr uint32_t kMenuAlto = (kMenuFilas + 1) * 9;      // half a line of margin above and below
  
